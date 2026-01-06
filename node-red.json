@@ -1,0 +1,181 @@
+{
+  "name": "Auto Internship Referral Finder",
+  "nodes": [
+    {
+      "id": "1",
+      "name": "Upload Resume Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [280, 300],
+      "parameters": {
+        "path": "upload-resume",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {
+          "binaryData": true
+        }
+      }
+    },
+    {
+      "id": "2",
+      "name": "Search Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [600, 300],
+      "parameters": {
+        "url": "https://serpapi.com/search",
+        "method": "GET",
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "engine",
+              "value": "google_jobs"
+            },
+            {
+              "name": "q",
+              "value": "Python Developer Intern"
+            },
+            {
+              "name": "location",
+              "value": "India"
+            },
+            {
+              "name": "api_key",
+              "value": "032dfaafc5191b3b364b589e1f8a809d715a46494a54086a95462fa51fb4a97a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "3",
+      "name": "Filter by City",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [900, 300],
+      "parameters": {
+        "functionCode": "const allowed = ['Pune','Ahmedabad','Delhi'];\nreturn items.filter(item => allowed.some(city => item.json.location?.toLowerCase().includes(city.toLowerCase())));"
+      }
+    },
+    {
+      "id": "4",
+      "name": "Save to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "1r0dfoytt75P9ZidAxwu6TPoTkcF2qc_EQZyQTTWk-Cg",
+        "range": "Jobs",
+        "options": {}
+      }
+    },
+    {
+      "id": "5",
+      "name": "Get Company Contacts (Apollo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1500, 300],
+      "parameters": {
+        "url": "https://api.apollo.io/v1/mixed_people/search",
+        "method": "POST",
+        "options": {},
+        "jsonParameters": true,
+        "bodyParametersJson": "{\"q_keywords\":\"Software Engineer OR HR\",\"q_company_name\":\"={{$json.company}}\",\"api_key\":\"v5sadje3aPhADn9mT6ue8w\"}"
+      }
+    },
+    {
+      "id": "6",
+      "name": "Find Email with Hunter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1800, 300],
+      "parameters": {
+        "url": "https://api.hunter.io/v2/email-finder",
+        "method": "GET",
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "domain",
+              "value": "={{$json.domain}}"
+            },
+            {
+              "name": "first_name",
+              "value": "={{$json.first_name}}"
+            },
+            {
+              "name": "last_name",
+              "value": "={{$json.last_name}}"
+            },
+            {
+              "name": "api_key",
+              "value": "482a18a630ec7fa9d2a08ed0fdf7ccecf4a50b4b"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7",
+      "name": "Create Cold Email",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [2100, 300],
+      "parameters": {
+        "prompt": "Write a short personalized cold email asking for a referral.\nName: Manav Adwani\nPortfolio: https://manav-adwani.super.site/\nCompany: {{$json.company}}\nRecipient: {{$json.first_name}} {{$json.last_name}}\nRole: Python Developer Intern\nKeep it respectful and short."
+      }
+    },
+    {
+      "id": "8",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "position": [2400, 300],
+      "parameters": {
+        "operation": "send",
+        "toEmail": "={{$json.email}}",
+        "subject": "Regarding Internship Referral Request",
+        "message": "={{$json.text}}"
+      }
+    },
+    {
+      "id": "9",
+      "name": "Log Status",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [2700, 300],
+      "parameters": {
+        "operation": "append",
+        "sheetId": "1r0dfoytt75P9ZidAxwu6TPoTkcF2qc_EQZyQTTWk-Cg",
+        "range": "Sent",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Upload Resume Trigger": {
+      "main": [[{"node": "Search Jobs","type": "main","index": 0}]]
+    },
+    "Search Jobs": {
+      "main": [[{"node": "Filter by City","type": "main","index": 0}]]
+    },
+    "Filter by City": {
+      "main": [[{"node": "Save to Sheet","type": "main","index": 0}]]
+    },
+    "Save to Sheet": {
+      "main": [[{"node": "Get Company Contacts (Apollo)","type": "main","index": 0}]]
+    },
+    "Get Company Contacts (Apollo)": {
+      "main": [[{"node": "Find Email with Hunter","type": "main","index": 0}]]
+    },
+    "Find Email with Hunter": {
+      "main": [[{"node": "Create Cold Email","type": "main","index": 0}]]
+    },
+    "Create Cold Email": {
+      "main": [[{"node": "Send Email","type": "main","index": 0}]]
+    },
+    "Send Email": {
+      "main": [[{"node": "Log Status","type": "main","index": 0}]]
+    }
+  }
+}
